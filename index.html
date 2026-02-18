@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<title>Визуальная Новелла</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0f0f1a;--card:#1a1a2e;--card2:#222240;--input:#12122a;
+  --accent:#e94560;--accent2:#ff6b81;--text:#eaeaea;--sub:#8888aa;
+  --border:#333355;--ok:#4ecca3;--danger:#e94560
+}
+html,body{width:100%;height:100%;overflow:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  background:var(--bg);color:var(--text);user-select:none;touch-action:manipulation}
+
+/* ===== ROTATE MSG ===== */
+#rotate-msg{display:none;position:fixed;inset:0;background:var(--bg);z-index:9999;
+  flex-direction:column;align-items:center;justify-content:center;gap:20px}
+#rotate-msg .ico{font-size:60px;animation:rot 2s ease-in-out infinite}
+@keyframes rot{0%,100%{transform:rotate(0)}50%{transform:rotate(90deg)}}
+#rotate-msg p{font-size:18px;color:var(--sub)}
+@media(orientation:portrait) and (max-width:900px){
+  #rotate-msg{display:flex}#app{display:none!important}
+}
+
+/* ===== SCREENS ===== */
+#app{width:100vw;height:100vh;position:relative}
+.scr{display:none;position:absolute;inset:0}.scr.on{display:flex}
+
+/* ===== MENU ===== */
+#S-menu{flex-direction:column;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#0f0f1a,#1a1a2e 50%,#16213e)}
+#S-menu .title{font-size:clamp(28px,5vw,64px);font-weight:900;letter-spacing:4px;
+  text-transform:uppercase;margin-bottom:40px;text-align:center;
+  background:linear-gradient(135deg,#e94560,#ff6b81,#e94560);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;animation:glow 3s ease-in-out infinite}
+@keyframes glow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.3)}}
+.btn-play{padding:16px 60px;font-size:22px;font-weight:700;background:var(--accent);
+  color:#fff;border:none;border-radius:50px;cursor:pointer;transition:.3s;
+  letter-spacing:2px;text-transform:uppercase}
+.btn-play:hover{background:var(--accent2);transform:scale(1.05);
+  box-shadow:0 0 30px rgba(233,69,96,.5)}
+.btn-gear{position:absolute;top:15px;right:15px;width:44px;height:44px;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);
+  border-radius:12px;color:var(--sub);font-size:20px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:.3s}
+.btn-gear:hover{background:rgba(255,255,255,.15);color:var(--text)}
+
+/* ===== MODALS ===== */
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);
+  z-index:1000;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
+.modal.on{display:flex}
+.mbox{background:var(--card);border:1px solid var(--border);border-radius:16px;
+  padding:30px;min-width:300px;max-width:92vw;max-height:90vh;overflow-y:auto}
+.mbox h2{margin-bottom:20px;font-size:20px;display:flex;align-items:center;justify-content:space-between}
+.mclose{background:0;border:0;color:var(--sub);font-size:24px;cursor:pointer;padding:4px}
+.mclose:hover{color:var(--text)}
+.mlarge{width:90vw;max-width:820px}
+
+/* form */
+.fg{margin-bottom:16px}
+.fg label{display:block;font-size:12px;color:var(--sub);margin-bottom:6px;
+  font-weight:600;text-transform:uppercase;letter-spacing:1px}
+.fg input,.fg textarea,.fg select{width:100%;padding:10px 14px;background:var(--input);
+  border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;
+  outline:0;font-family:inherit}
+.fg input:focus,.fg textarea:focus,.fg select:focus{border-color:var(--accent)}
+.fg textarea{min-height:70px;resize:vertical}
+.fg select{cursor:pointer}
+.img-pv{width:100%;max-height:140px;object-fit:contain;border-radius:8px;margin-top:8px;background:var(--input)}
+.file-btn{display:inline-block;padding:8px 20px;background:rgba(255,255,255,.1);
+  border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;cursor:pointer;transition:.3s}
+.file-btn:hover{background:rgba(255,255,255,.2)}
+
+/* buttons */
+.bp{padding:10px 24px;background:var(--accent);color:#fff;border:0;border-radius:8px;
+  font-size:15px;cursor:pointer;transition:.3s}
+.bp:hover{background:var(--accent2)}
+.bs{padding:10px 24px;background:rgba(255,255,255,.1);color:var(--text);
+  border:1px solid var(--border);border-radius:8px;font-size:15px;cursor:pointer;transition:.3s}
+.bs:hover{background:rgba(255,255,255,.2)}
+.bd{padding:10px 24px;background:0;color:var(--danger);border:1px solid var(--danger);
+  border-radius:8px;font-size:15px;cursor:pointer;transition:.3s}
+.bd:hover{background:var(--danger);color:#fff}
+.brow{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.err{color:var(--danger);font-size:13px;margin-top:-10px;margin-bottom:10px}
+
+/* ===== GAME ===== */
+#S-game{flex-direction:column;background:#000;position:relative}
+#g-bg{position:absolute;inset:0;background-size:cover;background-position:center;transition:opacity .5s}
+#g-char{position:absolute;bottom:0;height:75%;max-width:40%;object-fit:contain;
+  transition:all .4s;z-index:2;display:none;pointer-events:none}
+#g-char.pl{left:5%}#g-char.pc{left:50%;transform:translateX(-50%)}#g-char.pr{right:5%}
+#g-dlg{position:absolute;bottom:0;left:0;right:0;z-index:5;
+  background:linear-gradient(transparent,rgba(0,0,0,.85) 30%);
+  padding:30px 40px 25px;cursor:pointer;min-height:22%}
+#g-speaker{font-size:clamp(14px,2vw,20px);font-weight:700;color:var(--accent);margin-bottom:6px}
+#g-text{font-size:clamp(13px,1.8vw,18px);line-height:1.6;white-space:pre-wrap}
+#g-ind{position:absolute;bottom:10px;right:20px;font-size:12px;color:var(--sub);animation:blink 1.5s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+#g-choices{position:absolute;inset:0;z-index:10;display:none;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px;background:rgba(0,0,0,.6);backdrop-filter:blur(3px)}
+#g-choices.on{display:flex}
+.ch-btn{padding:14px 40px;min-width:280px;max-width:80%;background:rgba(26,26,46,.9);
+  border:2px solid var(--accent);border-radius:12px;color:var(--text);
+  font-size:clamp(13px,1.8vw,18px);cursor:pointer;transition:.3s;text-align:center}
+.ch-btn:hover{background:var(--accent);transform:scale(1.03)}
+.btn-back-game{position:absolute;top:10px;left:10px;z-index:20;padding:8px 16px;
+  background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.2);border-radius:8px;
+  color:var(--text);font-size:13px;cursor:pointer;transition:.3s}
+.btn-back-game:hover{background:rgba(0,0,0,.8)}
+#g-end{position:absolute;inset:0;z-index:15;display:none;flex-direction:column;
+  align-items:center;justify-content:center;background:rgba(0,0,0,.85);gap:30px}
+#g-end.on{display:flex}
+#g-end h2{font-size:36px}
+
+/* ===== DEV PANEL ===== */
+#S-dev{flex-direction:column;background:var(--bg)}
+.dh{display:flex;align-items:center;padding:10px 20px;background:var(--card);
+  border-bottom:1px solid var(--border);gap:15px;flex-shrink:0}
+.dh h1{font-size:18px;flex:1}
+.dtabs{display:flex;background:var(--card);border-bottom:1px solid var(--border);
+  flex-shrink:0;overflow-x:auto}
+.dtab{padding:12px 20px;font-size:13px;color:var(--sub);cursor:pointer;
+  border-bottom:2px solid transparent;transition:.3s;white-space:nowrap}
+.dtab:hover{color:var(--text);background:rgba(255,255,255,.05)}
+.dtab.on{color:var(--accent);border-bottom-color:var(--accent)}
+.dcont{flex:1;overflow-y:auto;padding:20px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px}
+.dcard{background:var(--card);border:1px solid var(--border);border-radius:12px;
+  overflow:hidden;cursor:pointer;transition:.3s}
+.dcard:hover{border-color:var(--accent);transform:translateY(-2px);
+  box-shadow:0 4px 20px rgba(233,69,96,.2)}
+.dcard-img{width:100%;height:120px;background:var(--input);background-size:cover;background-position:center}
+.dcard-info{padding:12px}
+.dcard-name{font-size:14px;font-weight:600;margin-bottom:4px}
+.dcard-sub{font-size:12px;color:var(--sub)}
+.dcard-add{display:flex;align-items:center;justify-content:center;
+  min-height:170px;border-style:dashed;flex-direction:column;gap:8px}
+.dcard-add .ico{font-size:36px;color:var(--sub)}
+.dcard-add span{font-size:13px;color:var(--sub)}
+.dcard.start{border-color:var(--ok)}
+.dcard.start .dcard-sub{color:var(--ok)}
+
+/* steps editor */
+.steps{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.sitem{background:var(--input);border:1px solid var(--border);border-radius:10px;padding:14px}
+.shead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.snum{font-size:12px;color:var(--accent);font-weight:700;text-transform:uppercase}
+.sacts{display:flex;gap:6px}
+.sacts button{width:28px;height:28px;background:rgba(255,255,255,.08);border:1px solid var(--border);
+  border-radius:6px;color:var(--sub);font-size:14px;cursor:pointer;display:flex;
+  align-items:center;justify-content:center}
+.sacts button:hover{background:rgba(255,255,255,.15);color:var(--text)}
+.sfields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sfields .fw{grid-column:1/-1}
+.sfields label{font-size:11px;color:var(--sub);margin-bottom:4px;display:block}
+.sfields input,.sfields textarea,.sfields select{width:100%;padding:8px 10px;
+  background:var(--bg);border:1px solid var(--border);border-radius:6px;
+  color:var(--text);font-size:13px;outline:0;font-family:inherit}
+.sfields textarea{min-height:50px;resize:vertical}
+.chsec{margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.chrow{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+.chrow input{flex:1;padding:8px 10px;background:var(--bg);border:1px solid var(--border);
+  border-radius:6px;color:var(--text);font-size:13px;outline:0}
+.chrow select{width:140px;padding:8px;background:var(--bg);border:1px solid var(--border);
+  border-radius:6px;color:var(--text);font-size:12px;outline:0}
+.chrow button{width:28px;height:28px;background:rgba(233,69,96,.2);border:1px solid var(--danger);
+  border-radius:6px;color:var(--danger);cursor:pointer;display:flex;align-items:center;
+  justify-content:center;font-size:14px;flex-shrink:0}
+.cbg{display:flex;align-items:center;gap:8px;margin-top:10px}
+.cbg input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.cbg label{font-size:13px;color:var(--text);margin:0}
+.btn-sm{padding:6px 14px;background:rgba(255,255,255,.08);border:1px solid var(--border);
+  border-radius:6px;color:var(--sub);font-size:12px;cursor:pointer;margin-top:6px}
+.btn-sm:hover{background:rgba(255,255,255,.15);color:var(--text)}
+
+/* settings */
+.setsec{background:var(--card);border:1px solid var(--border);border-radius:12px;
+  padding:20px;margin-bottom:16px}
+.setsec h3{font-size:16px;margin-bottom:12px}
+
+/* toast */
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(100px);
+  padding:12px 24px;background:var(--ok);color:#000;border-radius:8px;font-size:14px;
+  font-weight:600;z-index:5000;transition:transform .3s;pointer-events:none}
+#toast.show{transform:translateX(-50%) translateY(0)}
+
+/* scrollbar */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:0}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--sub)}
+
+@media(max-height:500px){
+  #g-dlg{padding:15px 25px 15px;min-height:28%}
+  .btn-play{padding:12px 40px;font-size:18px}
+}
+</style>
+</head>
+<body>
+
+<div id="rotate-msg">
+  <div class="ico">📱</div>
+  <p>Поверните устройство горизонтально</p>
+</div>
+
+<div id="app">
+
+  <!-- MENU -->
+  <div id="S-menu" class="scr on">
+    <button class="btn-gear" onclick="openCode()">🔧</button>
+    <h1 class="title">Я НЕ ПРИДУМАЛ</h1>
+    <button class="btn-play" onclick="startGame()">Играть</button>
+  </div>
+
+  <!-- GAME -->
+  <div id="S-game" class="scr">
+    <button class="btn-back-game" onclick="toMenu()">← Меню</button>
+    <div id="g-bg"></div>
+    <img id="g-char" src="" alt="">
+    <div id="g-dlg" onclick="advance()">
+      <div id="g-speaker"></div>
+      <div id="g-text"></div>
+      <div id="g-ind">▼</div>
+    </div>
+    <div id="g-choices"></div>
+    <div id="g-end">
+      <h2>Конец</h2>
+      <button class="btn-play" onclick="toMenu()" style="font-size:16px;padding:12px 40px">В меню</button>
+    </div>
+  </div>
+
+  <!-- DEV PANEL -->
+  <div id="S-dev" class="scr">
+    <div class="dh">
+      <button class="bs" onclick="show('S-menu')" style="padding:8px 16px">← Назад</button>
+      <h1>Панель разработчика</h1>
+    </div>
+    <div class="dtabs" id="dtabs">
+      <div class="dtab on" onclick="devTab('bg',this)">🖼 Фоны</div>
+      <div class="dtab" onclick="devTab('ch',this)">👤 Персонажи</div>
+      <div class="dtab" onclick="devTab('sc',this)">📜 Сцены</div>
+      <div class="dtab" onclick="devTab('set',this)">⚙ Настройки</div>
+    </div>
+    <div class="dcont" id="dcont"></div>
+  </div>
+</div>
+
+<!-- CODE MODAL -->
+<div class="modal" id="M-code">
+  <div class="mbox">
+    <h2>Введите код доступа</h2>
+    <div class="fg"><input type="password" id="inp-code" placeholder="Код..." maxlength="10"></div>
+    <div class="err" id="code-err" style="display:none">Неверный код</div>
+    <div class="brow">
+      <button class="bp" onclick="checkCode()">Войти</button>
+      <button class="bs" onclick="hide('M-code')">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<!-- BG EDIT MODAL -->
+<div class="modal" id="M-bg">
+  <div class="mbox mlarge">
+    <h2><span id="bg-t">Добавить фон</span><button class="mclose" onclick="hide('M-bg')">✕</button></h2>
+    <div class="fg"><label>Название</label><input type="text" id="bg-name" placeholder="Лес, Школа..."></div>
+    <div class="fg"><label>Изображение</label>
+      <label class="file-btn">📁 Выбрать файл
+        <input type="file" accept="image/*" id="bg-file" style="display:none" onchange="pvBg(this)">
+      </label>
+      <img id="bg-pv" class="img-pv" style="display:none">
+    </div>
+    <div class="brow">
+      <button class="bp" onclick="saveBg()">Сохранить</button>
+      <button class="bd" id="bg-del" style="display:none" onclick="delBg()">Удалить</button>
+    </div>
+  </div>
+</div>
+
+<!-- CHAR EDIT MODAL -->
+<div class="modal" id="M-ch">
+  <div class="mbox mlarge">
+    <h2><span id="ch-t">Добавить персонажа</span><button class="mclose" onclick="hide('M-ch')">✕</button></h2>
+    <div class="fg"><label>Имя</label><input type="text" id="ch-name" placeholder="Имя персонажа"></div>
+    <div class="fg"><label>Изображение (PNG с прозрачностью)</label>
+      <label class="file-btn">📁 Выбрать файл
+        <input type="file" accept="image/*" id="ch-file" style="display:none" onchange="pvCh(this)">
+      </label>
+      <img id="ch-pv" class="img-pv" style="display:none">
+    </div>
+    <div class="brow">
+      <button class="bp" onclick="saveCh()">Сохранить</button>
+      <button class="bd" id="ch-del" style="display:none" onclick="delCh()">Удалить</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCENE EDIT MODAL -->
+<div class="modal" id="M-sc">
+  <div class="mbox mlarge" style="max-height:88vh">
+    <h2><span id="sc-t">Добавить сцену</span><button class="mclose" onclick="hide('M-sc')">✕</button></h2>
+    <div id="sc-editor"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ===================== DATA =====================
+const CODE='050412';
+let D=load();
+let tmpBg=null,tmpCh=null,eBgId=null,eChId=null,eScId=null,eScData=null;
+let curTab='bg';
+let G={sid:null,step:0,typing:false,timer:null,full:''};
+
+function load(){
+  try{const s=localStorage.getItem('vn');if(s)return JSON.parse(s)}catch(e){}
+  return{bgs:[],chars:[],scenes:[],start:null}
+}
+function save(){
+  try{localStorage.setItem('vn',JSON.stringify(D))}
+  catch(e){toast('Ошибка сохранения!',1)}
+}
+function uid(){return 'i'+Date.now()+'_'+Math.random().toString(36).substr(2,6)}
+function esc(s){if(!s)return'';const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+
+// ===================== UI =====================
+function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.remove('on'));
+  document.getElementById(id).classList.add('on')}
+function openM(id){document.getElementById(id).classList.add('on')}
+function hide(id){document.getElementById(id).classList.remove('on')}
+function toast(m,err){const t=document.getElementById('toast');t.textContent=m;
+  t.style.background=err?'var(--danger)':'var(--ok)';t.style.color=err?'#fff':'#000';
+  t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500)}
+
+// ===================== MENU =====================
+function openCode(){
+  document.getElementById('inp-code').value='';
+  document.getElementById('code-err').style.display='none';
+  openM('M-code');document.getElementById('inp-code').focus()
+}
+document.getElementById('inp-code').addEventListener('keydown',e=>{if(e.key==='Enter')checkCode()});
+function checkCode(){
+  if(document.getElementById('inp-code').value===CODE){hide('M-code');show('S-dev');renderTab()}
+  else document.getElementById('code-err').style.display='block'
+}
+function toMenu(){stopTyping();show('S-menu')}
+
+// ===================== IMAGE UTILS =====================
+function resize(url,mw,mh,png){
+  return new Promise(r=>{const i=new Image;i.onload=()=>{
+    let w=i.width,h=i.height;if(w>mw||h>mh){const k=Math.min(mw/w,mh/h);w=Math.round(w*k);h=Math.round(h*k)}
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    c.getContext('2d').drawImage(i,0,0,w,h);
+    r(png?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.75))};i.src=url})
+}
+function readF(f){return new Promise(r=>{const x=new FileReader;x.onload=e=>r(e.target.result);x.readAsDataURL(f)})}
+
+// ===================== DEV PANEL =====================
+function devTab(t,el){curTab=t;
+  document.querySelectorAll('.dtab').forEach(x=>x.classList.remove('on'));
+  if(el)el.classList.add('on');renderTab()}
+
+function renderTab(){
+  const c=document.getElementById('dcont');
+  switch(curTab){
+    case'bg':renderBgs(c);break;case'ch':renderChars(c);break;
+    case'sc':renderScenes(c);break;case'set':renderSettings(c);break}
+}
+
+// ---- Backgrounds ----
+function renderBgs(c){
+  let h='<div class="dgrid">';
+  D.bgs.forEach(b=>{h+=`<div class="dcard" onclick="editBg('${b.id}')">
+    <div class="dcard-img" style="background-image:url('${b.data}')"></div>
+    <div class="dcard-info"><div class="dcard-name">${esc(b.name)}</div>
+    <div class="dcard-sub">Фон</div></div></div>`});
+  h+=`<div class="dcard dcard-add" onclick="addBg()">
+    <div class="ico">+</div><span>Добавить фон</span></div></div>`;
+  c.innerHTML=h
+}
+function addBg(){eBgId=null;tmpBg=null;
+  document.getElementById('bg-t').textContent='Добавить фон';
+  document.getElementById('bg-name').value='';
+  document.getElementById('bg-file').value='';
+  document.getElementById('bg-pv').style.display='none';
+  document.getElementById('bg-del').style.display='none';openM('M-bg')}
+function editBg(id){const b=D.bgs.find(x=>x.id===id);if(!b)return;
+  eBgId=id;tmpBg=null;
+  document.getElementById('bg-t').textContent='Редактировать фон';
+  document.getElementById('bg-name').value=b.name;
+  document.getElementById('bg-file').value='';
+  const p=document.getElementById('bg-pv');p.src=b.data;p.style.display='block';
+  document.getElementById('bg-del').style.display='inline-block';openM('M-bg')}
+async function pvBg(inp){if(!inp.files[0])return;
+  const raw=await readF(inp.files[0]);tmpBg=await resize(raw,1920,1080,false);
+  const p=document.getElementById('bg-pv');p.src=tmpBg;p.style.display='block'}
+function saveBg(){const n=document.getElementById('bg-name').value.trim();
+  if(!n){toast('Введите название',1);return}
+  if(eBgId){const b=D.bgs.find(x=>x.id===eBgId);if(b){b.name=n;if(tmpBg)b.data=tmpBg}}
+  else{if(!tmpBg){toast('Выберите изображение',1);return}D.bgs.push({id:uid(),name:n,data:tmpBg})}
+  tmpBg=null;save();hide('M-bg');renderTab();toast('Фон сохранён')}
+function delBg(){if(!confirm('Удалить фон?'))return;
+  D.bgs=D.bgs.filter(x=>x.id!==eBgId);save();hide('M-bg');renderTab();toast('Фон удалён')}
+
+// ---- Characters ----
+function renderChars(c){
+  let h='<div class="dgrid">';
+  D.chars.forEach(ch=>{h+=`<div class="dcard" onclick="editCh('${ch.id}')">
+    <div class="dcard-img" style="background-image:url('${ch.data}');background-size:contain;background-repeat:no-repeat;background-position:center"></div>
+    <div class="dcard-info"><div class="dcard-name">${esc(ch.name)}</div>
+    <div class="dcard-sub">Персонаж</div></div></div>`});
+  h+=`<div class="dcard dcard-add" onclick="addCh()">
+    <div class="ico">+</div><span>Добавить персонажа</span></div></div>`;
+  c.innerHTML=h
+}
+function addCh(){eChId=null;tmpCh=null;
+  document.getElementById('ch-t').textContent='Добавить персонажа';
+  document.getElementById('ch-name').value='';
+  document.getElementById('ch-file').value='';
+  document.getElementById('ch-pv').style.display='none';
+  document.getElementById('ch-del').style.display='none';openM('M-ch')}
+function editCh(id){const ch=D.chars.find(x=>x.id===id);if(!ch)return;
+  eChId=id;tmpCh=null;
+  document.getElementById('ch-t').textContent='Редактировать персонажа';
+  document.getElementById('ch-name').value=ch.name;
+  document.getElementById('ch-file').value='';
+  const p=document.getElementById('ch-pv');p.src=ch.data;p.style.display='block';
+  document.getElementById('ch-del').style.display='inline-block';openM('M-ch')}
+async function pvCh(inp){if(!inp.files[0])return;
+  const raw=await readF(inp.files[0]);tmpCh=await resize(raw,600,900,true);
+  const p=document.getElementById('ch-pv');p.src=tmpCh;p.style.display='block'}
+function saveCh(){const n=document.getElementById('ch-name').value.trim();
+  if(!n){toast('Введите имя',1);return}
+  if(eChId){const ch=D.chars.find(x=>x.id===eChId);if(ch){ch.name=n;if(tmpCh)ch.data=tmpCh}}
+  else{if(!tmpCh){toast('Выберите изображение',1);return}D.chars.push({id:uid(),name:n,data:tmpCh})}
+  tmpCh=null;save();hide('M-ch');renderTab();toast('Персонаж сохранён')}
+function delCh(){if(!confirm('Удалить персонажа?'))return;
+  D.chars=D.chars.filter(x=>x.id!==eChId);save();hide('M-ch');renderTab();toast('Персонаж удалён')}
+
+// ---- Scenes ----
+function renderScenes(c){
+  let h='<div class="dgrid">';
+  D.scenes.forEach(sc=>{
+    const isS=sc.id===D.start;
+    const bg=D.bgs.find(b=>b.id===sc.bgId);
+    const sty=bg?`background-image:url('${bg.data}')`:'';
+    h+=`<div class="dcard${isS?' start':''}" onclick="editSc('${sc.id}')">
+      <div class="dcard-img" style="${sty};display:flex;align-items:center;justify-content:center;font-size:40px;color:var(--sub)">
+        ${bg?'':'📜'}</div>
+      <div class="dcard-info"><div class="dcard-name">${esc(sc.name)}</div>
+      <div class="dcard-sub">${isS?'⭐ Начальная сцена':sc.steps.length+' шаг(ов)'}</div></div></div>`});
+  h+=`<div class="dcard dcard-add" onclick="addSc()">
+    <div class="ico">+</div><span>Добавить сцену</span></div></div>`;
+  c.innerHTML=h
+}
+
+function addSc(){eScId=null;
+  eScData={id:uid(),name:'',bgId:null,steps:[{chId:null,pos:'center',text:'',hasCh:false,choices:[]}],next:null};
+  document.getElementById('sc-t').textContent='Добавить сцену';
+  renderScEditor();openM('M-sc')}
+
+function editSc(id){const sc=D.scenes.find(s=>s.id===id);if(!sc)return;
+  eScId=id;eScData=JSON.parse(JSON.stringify(sc));
+  eScData.steps.forEach(s=>{if(s.hasCh===undefined)s.hasCh=s.choices&&s.choices.length>0});
+  document.getElementById('sc-t').textContent='Редактировать сцену';
+  renderScEditor();openM('M-sc')}
+
+function gatherScData(){
+  const ed=document.getElementById('sc-editor');if(!ed)return;
+  const ni=ed.querySelector('#sce-name');if(ni)eScData.name=ni.value;
+  const bi=ed.querySelector('#sce-bg');if(bi)eScData.bgId=bi.value||null;
+  const nsi=ed.querySelector('#sce-next');if(nsi)eScData.next=nsi.value||null;
+  ed.querySelectorAll('.sitem').forEach((el,i)=>{
+    if(!eScData.steps[i])return;
+    const ch=el.querySelector('.sce-char');if(ch)eScData.steps[i].chId=ch.value||null;
+    const ps=el.querySelector('.sce-pos');if(ps)eScData.steps[i].pos=ps.value;
+    const tx=el.querySelector('.sce-text');if(tx)eScData.steps[i].text=tx.value;
+    el.querySelectorAll('.chrow').forEach((cr,ci)=>{
+      if(!eScData.steps[i].choices[ci])return;
+      const ct=cr.querySelector('.sce-chtxt');if(ct)eScData.steps[i].choices[ci].text=ct.value;
+      const cs=cr.querySelector('.sce-chsc');if(cs)eScData.steps[i].choices[ci].target=cs.value||null;
+    })
+  })
+}
+
+function renderScEditor(){
+  const sc=eScData;
+  const bgOpts=D.bgs.map(b=>`<option value="${b.id}"${sc.bgId===b.id?' selected':''}>${esc(b.name)}</option>`).join('');
+  const scOpts=D.scenes.filter(s=>s.id!==sc.id).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
+
+  let stH='';
+  sc.steps.forEach((st,i)=>{
+    const chOpts=D.chars.map(c=>`<option value="${c.id}"${st.chId===c.id?' selected':''}>${esc(c.name)}</option>`).join('');
+    let chcH='';
+    if(st.hasCh){
+      chcH='<div class="chsec"><label style="font-size:11px;color:var(--sub)">Варианты выбора:</label>';
+      (st.choices||[]).forEach((ch,ci)=>{
+        const csOpts=D.scenes.filter(s=>s.id!==sc.id).map(s=>
+          `<option value="${s.id}"${ch.target===s.id?' selected':''}>${esc(s.name)}</option>`).join('');
+        chcH+=`<div class="chrow">
+          <input class="sce-chtxt" type="text" value="${esc(ch.text)}" placeholder="Текст варианта">
+          <select class="sce-chsc"><option value="">→ Сцена...</option>${csOpts}</select>
+          <button onclick="gatherScData();eScData.steps[${i}].choices.splice(${ci},1);renderScEditor()">✕</button>
+        </div>`});
+      chcH+=`<button class="btn-sm" onclick="gatherScData();eScData.steps[${i}].choices.push({text:'',target:null});renderScEditor()">+ Вариант</button></div>`
+    }
+
+    stH+=`<div class="sitem">
+      <div class="shead"><span class="snum">Шаг ${i+1}</span><div class="sacts">
+        ${i>0?`<button onclick="gatherScData();mvStep(${i},-1)">↑</button>`:''}
+        ${i<sc.steps.length-1?`<button onclick="gatherScData();mvStep(${i},1)">↓</button>`:''}
+        ${sc.steps.length>1?`<button onclick="gatherScData();eScData.steps.splice(${i},1);renderScEditor()">✕</button>`:''}
+      </div></div>
+      <div class="sfields">
+        <div><label>Персонаж</label><select class="sce-char">
+          <option value="">— Рассказчик —</option>${chOpts}</select></div>
+        <div><label>Позиция</label><select class="sce-pos">
+          <option value="left"${st.pos==='left'?' selected':''}>Слева</option>
+          <option value="center"${st.pos==='center'?' selected':''}>По центру</option>
+          <option value="right"${st.pos==='right'?' selected':''}>Справа</option></select></div>
+        <div class="fw"><label>Текст</label>
+          <textarea class="sce-text" placeholder="Текст диалога...">${esc(st.text)}</textarea></div>
+      </div>
+      <div class="cbg">
+        <input type="checkbox" id="cbx${i}"${st.hasCh?' checked':''} 
+          onchange="gatherScData();eScData.steps[${i}].hasCh=this.checked;if(this.checked&&(!eScData.steps[${i}].choices||!eScData.steps[${i}].choices.length))eScData.steps[${i}].choices=[{text:'',target:null}];renderScEditor()">
+        <label for="cbx${i}">Варианты выбора (ответвление)</label>
+      </div>${chcH}</div>`
+  });
+
+  const nxOpts=D.scenes.filter(s=>s.id!==sc.id).map(s=>
+    `<option value="${s.id}"${sc.next===s.id?' selected':''}>${esc(s.name)}</option>`).join('');
+
+  document.getElementById('sc-editor').innerHTML=`
+    <div class="fg"><label>Название сцены</label>
+      <input type="text" id="sce-name" value="${esc(sc.name)}" placeholder="Название..."></div>
+    <div class="fg"><label>Фон</label>
+      <select id="sce-bg"><option value="">— Без фона —</option>${bgOpts}</select></div>
+    <div class="fg"><label>Шаги диалога</label>
+      <div class="steps">${stH}</div>
+      <button class="btn-sm" onclick="gatherScData();eScData.steps.push({chId:null,pos:'center',text:'',hasCh:false,choices:[]});renderScEditor()" style="margin-top:12px">+ Добавить шаг</button>
+    </div>
+    <div class="fg"><label>Следующая сцена (если нет выбора в конце)</label>
+      <select id="sce-next"><option value="">— Конец игры —</option>${nxOpts}</select></div>
+    <div class="brow" style="margin-top:20px">
+      <button class="bp" onclick="saveSc()">Сохранить</button>
+      ${eScId?'<button class="bd" onclick="delSc()">Удалить</button>':''}
+    </div>`
+}
+
+function mvStep(i,d){const s=eScData.steps;[s[i],s[i+d]]=[s[i+d],s[i]];renderScEditor()}
+
+function saveSc(){
+  gatherScData();
+  const sc=eScData;sc.name=sc.name||'Без названия';
+  sc.steps.forEach(s=>{if(!s.hasCh)s.choices=[]});
+  if(eScId){const idx=D.scenes.findIndex(s=>s.id===eScId);if(idx>=0)D.scenes[idx]=sc}
+  else{D.scenes.push(sc);if(!D.start)D.start=sc.id}
+  save();hide('M-sc');renderTab();toast('Сцена сохранена')
+}
+function delSc(){if(!confirm('Удалить сцену?'))return;
+  D.scenes=D.scenes.filter(s=>s.id!==eScId);
+  if(D.start===eScId)D.start=D.scenes.length?D.scenes[0].id:null;
+  save();hide('M-sc');renderTab();toast('Сцена удалена')}
+
+// ---- Settings ----
+function renderSettings(c){
+  const scOpts=D.scenes.map(s=>
+    `<option value="${s.id}"${D.start===s.id?' selected':''}>${esc(s.name)}</option>`).join('');
+  c.innerHTML=`
+    <div class="setsec"><h3>⭐ Начальная сцена</h3><div class="fg">
+      <select onchange="D.start=this.value||null;save();toast('Обновлено')">
+        <option value="">— Не выбрана —</option>${scOpts}</select></div></div>
+    <div class="setsec"><h3>💾 Экспорт / Импорт</h3><div class="brow">
+      <button class="bs" onclick="exportD()">📤 Экспорт JSON</button>
+      <label class="bs" style="cursor:pointer">📥 Импорт JSON
+        <input type="file" accept=".json" style="display:none" onchange="importD(this)">
+      </label></div></div>
+    <div class="setsec"><h3>🗑 Очистка</h3>
+      <p style="color:var(--sub);font-size:13px;margin-bottom:12px">Удалить все данные. Нельзя отменить.</p>
+      <button class="bd" onclick="clearAll()">Удалить всё</button></div>
+    <div class="setsec"><h3>📊 Статистика</h3>
+      <p style="color:var(--sub);font-size:13px">
+        Фонов: ${D.bgs.length} · Персонажей: ${D.chars.length} · Сцен: ${D.scenes.length}<br>
+        Размер: ~${(JSON.stringify(D).length/1024).toFixed(1)} КБ</p></div>`
+}
+function exportD(){
+  const b=new Blob([JSON.stringify(D,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);
+  a.download='novel_data.json';a.click();URL.revokeObjectURL(a.href)}
+async function importD(inp){if(!inp.files[0])return;try{
+  const t=await inp.files[0].text();const d=JSON.parse(t);
+  if(d.bgs&&d.scenes){D=d;save();renderTab();toast('Импортировано')}
+  else toast('Неверный формат',1)}catch(e){toast('Ошибка импорта',1)}}
+function clearAll(){if(!confirm('Удалить ВСЕ данные?'))return;
+  D={bgs:[],chars:[],scenes:[],start:null};save();renderTab();toast('Очищено')}
+
+// ===================== GAME ENGINE =====================
+function startGame(){
+  if(!D.start||!D.scenes.find(s=>s.id===D.start)){
+    toast('Новелла не создана или не выбрана начальная сцена',1);return}
+  show('S-game');
+  document.getElementById('g-end').classList.remove('on');
+  document.getElementById('g-choices').classList.remove('on');
+  loadScene(D.start)
+}
+
+function loadScene(sid){
+  const sc=D.scenes.find(s=>s.id===sid);
+  if(!sc){endGame();return}
+  G.sid=sid;G.step=0;
+  const bg=D.bgs.find(b=>b.id===sc.bgId);
+  const el=document.getElementById('g-bg');
+  if(bg){el.style.backgroundImage=`url('${bg.data}')`;el.style.backgroundColor=''}
+  else{el.style.backgroundImage='none';el.style.backgroundColor='#16213e'}
+  showStep()
+}
+
+function showStep(){
+  const sc=D.scenes.find(s=>s.id===G.sid);
+  if(!sc||G.step>=sc.steps.length){
+    const last=sc?sc.steps[sc.steps.length-1]:null;
+    if(last&&last.hasCh&&last.choices&&last.choices.length)return;
+    if(sc&&sc.next)loadScene(sc.next);else endGame();return}
+  const st=sc.steps[G.step];
+  const cel=document.getElementById('g-char');
+  if(st.chId){
+    const ch=D.chars.find(c=>c.id===st.chId);
+    if(ch){cel.src=ch.data;cel.style.display='block';
+      cel.classList.remove('pl','pc','pr');cel.classList.add('p'+(st.pos||'center')[0]);
+      document.getElementById('g-speaker').textContent=ch.name}
+    else{cel.style.display='none';document.getElementById('g-speaker').textContent=''}
+  }else{cel.style.display='none';document.getElementById('g-speaker').textContent=''}
+  typeText(st.text||'...');
+  document.getElementById('g-ind').style.display=
+    (st.hasCh&&st.choices&&st.choices.length)?'none':'block'
+}
+
+function typeText(text){
+  stopTyping();G.full=text;G.typing=true;
+  const el=document.getElementById('g-text');let i=0;el.textContent='';
+  G.timer=setInterval(()=>{
+    if(i<text.length){el.textContent+=text[i];i++}
+    else{stopTyping();checkChoices()}
+  },30)
+}
+function stopTyping(){if(G.timer){clearInterval(G.timer);G.timer=null}G.typing=false}
+
+function advance(){
+  if(G.typing){stopTyping();document.getElementById('g-text').textContent=G.full;checkChoices();return}
+  const sc=D.scenes.find(s=>s.id===G.sid);if(!sc)return;
+  const st=sc.steps[G.step];
+  if(st&&st.hasCh&&st.choices&&st.choices.length)return;
+  G.step++;
+  if(G.step>=sc.steps.length){if(sc.next)loadScene(sc.next);else endGame()}
+  else showStep()
+}
+
+function checkChoices(){
+  const sc=D.scenes.find(s=>s.id===G.sid);if(!sc)return;
+  const st=sc.steps[G.step];
+  if(st&&st.hasCh&&st.choices&&st.choices.length)showChoicesUI(st.choices)
+}
+
+function showChoicesUI(choices){
+  const c=document.getElementById('g-choices');
+  c.innerHTML=choices.map((ch,i)=>
+    `<button class="ch-btn" onclick="pickChoice(${i})">${esc(ch.text||'Вариант '+(i+1))}</button>`
+  ).join('');
+  c.classList.add('on')
+}
+
+function pickChoice(i){
+  const sc=D.scenes.find(s=>s.id===G.sid);if(!sc)return;
+  const st=sc.steps[G.step];if(!st||!st.choices||!st.choices[i])return;
+  document.getElementById('g-choices').classList.remove('on');
+  const t=st.choices[i].target;if(t)loadScene(t);else endGame()
+}
+
+function endGame(){document.getElementById('g-end').classList.add('on')}
+
+// ===================== INIT =====================
+if(window.Telegram&&Telegram.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand()}
+</script>
+</body>
+</html>
